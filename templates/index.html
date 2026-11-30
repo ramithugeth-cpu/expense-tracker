@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>💰 Expense Tracker</title>
+<style>
+:root{--green:#0b6b3a;--green2:#0f9d58;--mint:#e8f5ee;--ink:#14231a;--muted:#5b6b60;--card:#fff;--line:#e3ece6}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;background:#0f1f16;color:var(--ink)}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:760px;margin:0 auto;padding:16px 14px 90px}
+.hero{background:linear-gradient(135deg,#064d27,#0b6b3a 45%,#12a150);border-radius:22px;padding:22px;color:#fff;box-shadow:0 12px 30px rgba(0,0,0,.35);animation:rise .5s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+.hero h1{margin:0;font-size:15px;opacity:.9;font-weight:600;text-align:center}
+.total{font-size:44px;font-weight:800;text-align:center;margin:6px 0 2px;letter-spacing:-1px}
+.sub{text-align:center;opacity:.85;font-size:14px}
+.tiles{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:16px}
+.tile{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:12px 8px;text-align:center;animation:pop .5s ease both}
+.tile b{display:block;font-size:16px}
+.tile span{font-size:12px;opacity:.85}
+.monthnav{display:flex;justify-content:space-between;align-items:center;margin:14px 2px}
+.monthnav a{background:#1d3a2a;color:#fff;border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.monthnav a:hover{transform:scale(1.08)}
+.card{background:var(--card);border-radius:18px;padding:16px;margin-top:14px;animation:rise .45s ease both;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+.card h2{margin:0 0 10px;font-size:17px}
+input,select,textarea{width:100%;padding:10px;border:1.5px solid var(--line);border-radius:10px;font-size:15px;margin:5px 0;font-family:inherit}
+input:focus,select:focus{outline:2px solid var(--green2)}
+.btn{background:var(--green);color:#fff;border:0;border-radius:12px;padding:11px 18px;font-size:15px;cursor:pointer;transition:transform .15s ease,opacity .15s ease}
+.btn:hover{transform:translateY(-1px);opacity:.92}
+.btn:active{transform:scale(.97)}
+.btn.ghost{background:#eef4ef;color:var(--green);border:1px solid var(--line)}
+.btn.small{padding:7px 12px;font-size:13px;border-radius:9px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{background:#eef4ef;border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:13px;cursor:pointer;transition:transform .15s ease}
+.chip:hover{transform:scale(1.05);background:#dff0e4}
+.flash{border-radius:12px;padding:10px 14px;margin-top:12px;font-size:14px}
+.flash.ok{background:#dcf5e3;color:#0b5e2b}
+.flash.error{background:#fde2e2;color:#8b1a1a}
+.item{display:flex;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.emoji{width:44px;height:44px;border-radius:50%;background:var(--mint);display:flex;align-items:center;justify-content:center;font-size:22px;flex:none}
+.item .mid{flex:1;min-width:0}
+.item .mid b{display:block}
+.item .mid small{color:var(--muted)}
+.amt{font-weight:700;white-space:nowrap}
+.badge{display:inline-block;background:#fff3cd;color:#7a5b00;border-radius:999px;padding:2px 9px;font-size:11px}
+.bar{height:10px;background:#eef4ef;border-radius:99px;overflow:hidden;margin:6px 0 12px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#0b6b3a,#22b573);border-radius:99px;transition:width .8s ease}
+.donutwrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.legend{font-size:14px;line-height:1.9}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px}
+.bottomnav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 4px 12px;z-index:20}
+.bottomnav a{font-size:12px;text-align:center;color:#41544a}
+.bottomnav a span{display:block;font-size:20px}
+@media(min-width:640px){.bottomnav{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <h1>📅 {{ month_label }}</h1>
+    <div style="text-align:center;margin-top:8px">💰 මේ මාසයේ මුළු වියදම</div>
+    <div class="total" id="total" data-amount="{{ total }}">Rs. 0</div>
+    <div class="sub">ගෙවීම් {{ count }} ක් · අද Rs. {{ "{:,.0f}".format(today_total) }}</div>
+    <div class="tiles">
+      <div class="tile"><span>📅</span><b>Rs. {{ "{:,.0f}".format(today_total) }}</b><span>අද වියදම</span></div>
+      <div class="tile"><span>🧾</span><b>{{ count }} ක්</b><span>ගෙවීම් ගණන</span></div>
+      <div class="tile"><span>{{ cat[top_cat][0] if top_cat else '📦' }}</span><b>Rs. {{ "{:,.0f}".format(by_cat[top_cat]) if top_cat else 0 }}</b><span>වැඩිම වර්ගය</span></div>
+    </div>
+  </div>
+
+  <div class="monthnav">
+    <a href="/?month={{ prev_m }}">‹</a>
+    <b>{{ month_label }}</b>
+    <a href="/?month={{ next_m }}">›</a>
+  </div>
+
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% for c, m in msgs %}<div class="flash {{ c }}">{{ m }}</div>{% endfor %}
+  {% endwith %}
+
+  <div class="card" id="add">
+    <h2>{{ '✏️ ගෙවීම වෙනස් කරන්න' if edit_row else '➕ ගෙවීමක් දාන්න' }}</h2>
+    <div class="row" style="margin-bottom:6px">
+      <span style="font-size:13px;color:var(--muted)">⚡ නිතර ගෙවන තැන් — එක tap එකෙන්:</span>
+      {% for p in quick %}<button type="button" class="chip" onclick="document.getElementById('payee').value='{{ p }}'">🎓 {{ p }}</button>{% endfor %}
+    </div>
+    <form method="post" action="{{ url_for('edit', pid=edit_row.id) if edit_row else url_for('add') }}">
+      <input id="payee" name="payee" placeholder="කාටද? උදා: dmedu" value="{{ edit_row.payee if edit_row else '' }}" required>
+      <input name="title" placeholder="මොකටද? උදා: Chemistry මාසික ගාස්තුව" value="{{ edit_row.title if edit_row else '' }}">
+      <div class="row">
+        <input name="amount" type="number" step="0.01" min="0" placeholder="මුදල (Rs.)" value="{{ edit_row.amount if edit_row else '' }}" required style="flex:2">
+        <input name="date" type="date" value="{{ edit_row.date if edit_row else today }}" style="flex:1">
+      </div>
+      <select name="category">
+        {% for k, e, n in categories %}<option value="{{ k }}" {{ 'selected' if edit_row and edit_row.category==k else '' }}>{{ e }} {{ n }}</option>{% endfor %}
+      </select>
+      <input name="note" placeholder="සටහනක් (optional)" value="{{ edit_row.note if edit_row else '' }}">
+      <button class="btn" type="submit">{{ '💾 වෙනස්කම් save කරන්න' if edit_row else '➕ ගෙවීම දාන්න' }}</button>
+      {% if edit_row %}<a class="btn ghost" href="/">Cancel</a>{% endif %}
+    </form>
+  </div>
+
+  <div class="card" id="cats">
+    <h2>📊 වර්ග අනුව වියදම</h2>
+    {% if by_cat %}
+    <div class="donutwrap">
+      <svg width="130" height="130" viewBox="0 0 42 42">
+        <circle cx="21" cy="21" r="15.915" fill="none" stroke="#eef4ef" stroke-width="5"/>
+        {% set colors=['#0b6b3a','#22b573','#f2b705','#e4572e','#5b8def','#9b5de5','#8d99ae'] %}
+        {% for d in donut %}<circle cx="21" cy="21" r="15.915" fill="none" stroke="{{ colors[loop.index0 % 7] }}" stroke-width="5" stroke-dasharray="{{ d.dash }}" stroke-dashoffset="{{ d.offset }}"/>{% endfor %}
+      </svg>
+      <div class="legend">
+        {% set colors=['#0b6b3a','#22b573','#f2b705','#e4572e','#5b8def','#9b5de5','#8d99ae'] %}
+        {% for d in donut %}<div><span class="dot" style="background:{{ colors[loop.index0 % 7] }}"></span>{{ cat[d.cat][0] }} {{ cat[d.cat][1] }} — Rs. {{ "{:,.0f}".format(d.amt) }} ({{ d.pct }}%)</div>{% endfor %}
+      </div>
+    </div>
+    {% for k, e, n in categories %}{% if by_cat.get(k) %}
+      <div style="font-size:14px">{{ e }} {{ n }} — Rs. {{ "{:,.0f}".format(by_cat[k]) }}</div>
+      <div class="bar"><i style="width:{{ (by_cat[k]/total*100)|round }}%"></i></div>
+    {% endif %}{% endfor %}
+    {% else %}<p style="color:var(--muted)">තවම මේ මාසේ ගෙවීම් නැහැ.</p>{% endif %}
+  </div>
+
+  <div class="card" id="list">
+    <h2>🧾 ගෙවීම්</h2>
+    <form method="get" action="/" class="row"><input name="q" placeholder="🔍 හොයන්න... (dmedu, AP.LK...)" value="{{ q }}"><input type="hidden" name="month" value="{{ month }}"><button class="btn small" type="submit">හොයන්න</button></form>
+    {% if rows %}{% for r in rows %}
+    <div class="item">
+      <div class="emoji">{{ cat[r.category][0] }}</div>
+      <div class="mid"><b>{{ r.payee }} {% if r.source=='onepay-gmail' %}<span class="badge">📧 Onepay · Gmail</span>{% endif %}</b><small>{{ r.title }} · {{ r.date }} · {{ cat[r.category][1] }}{% if r.note %} · {{ r.note }}{% endif %}</small></div>
+      <div class="amt">Rs. {{ "{:,.0f}".format(r.amount) }}</div>
+      <a class="btn ghost small" href="/?month={{ month }}&edit={{ r.id }}">✏️</a>
+      <form method="post" action="{{ url_for('delete', pid=r.id) }}" onsubmit="return confirm('මේ ගෙවීම අයින් කරන්නද?')"><button class="btn ghost small" type="submit">🗑️</button></form>
+    </div>
+    {% endfor %}{% else %}<p style="color:var(--muted)">මේ මාසේ ගෙවීම් නැහැ — උඩින් එකක් දාන්න. 🙂</p>{% endif %}
+    <div class="row" style="margin-top:12px"><a class="btn ghost small" href="/export.csv">⬇️ CSV විදිහට download (backup)</a></div>
+  </div>
+
+  <div class="card" id="onepay">
+    <h2>📩 Onepay auto-detect (Gmail)</h2>
+    {% if not gmail_configured %}
+      <p style="color:var(--muted)">Gmail connect කරන්න Google OAuth setup එක තවම කරලා නැහැ. README එකේ Step 3 බලන්න — GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET දාන්න ඕන.</p>
+    {% elif not gmail_connected %}
+      <p>Gmail එක connect කරලා Onepay receipts auto හොයන්න පුළුවන්.</p>
+      <a class="btn" href="/auth/google">📧 Gmail connect කරන්න</a>
+    {% else %}
+      <p>✅ Gmail connect වෙලා තියෙනවා.</p>
+      <form method="post" action="/scan"><button class="btn" type="submit">🔍 දැන් scan කරන්න</button></form>
+      <form method="post" action="/auth/disconnect" style="margin-top:8px"><button class="btn ghost small" type="submit">Gmail disconnect කරන්න</button></form>
+    {% endif %}
+    {% if pending %}
+      <h3 style="margin-top:16px">🆕 තහවුරු කරන්න තියෙන receipts ({{ pending|length }})</h3>
+      {% for r in pending %}
+      <div class="item">
+        <div class="emoji">📧</div>
+        <div class="mid"><b>{{ r.payee }}</b><small>{{ r.date }} · Ref: {{ r.txn_id or '-' }}</small></div>
+        <div class="amt">Rs. {{ "{:,.0f}".format(r.amount) }}</div>
+        <form method="post" action="{{ url_for('confirm', pid=r.id) }}"><button class="btn small" type="submit">✅ හරි</button></form>
+        <form method="post" action="{{ url_for('delete', pid=r.id) }}"><button class="btn ghost small" type="submit">❌ මගේ නෙවෙයි</button></form>
+      </div>
+      {% endfor %}
+      <p style="font-size:13px;color:var(--muted)">තහවුරු කළාම විතරයි මාසේ මුළු එකතුවට එකතු වෙන්නේ. එකම receipt එක දෙපාරක් එන්නේ නැහැ (Transaction ID එකෙන් check කරනවා).</p>
+    {% endif %}
+  </div>
+
+  <p style="text-align:center;color:#7fa08d;font-size:13px;margin-top:18px">💰 Expense Tracker · Render free එකේ දුවන්නේ · 15 min idle වුණොත් නිදාගන්නවා, පළවෙනි load එක ~50s යන්න පුළුවන්</p>
+</div>
+
+<div class="bottomnav">
+  <a href="#list"><span>🧾</span>ගෙවීම්</a>
+  <a href="#cats"><span>📊</span>වර්ග</a>
+  <a href="#onepay"><span>📩</span>Onepay</a>
+  <a href="#add"><span>➕</span>දාන්න</a>
+</div>
+
+<script>
+// Count-up total (transform/opacity only, lightweight)
+(function(){
+  var el=document.getElementById('total'); if(!el) return;
+  var target=parseFloat(el.dataset.amount||'0'), t0=null, dur=700;
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){ el.textContent='Rs. '+target.toLocaleString('en-US'); return; }
+  function step(ts){ if(!t0) t0=ts; var p=Math.min((ts-t0)/dur,1);
+    el.textContent='Rs. '+Math.round(target*p).toLocaleString('en-US');
+    if(p<1) requestAnimationFrame(step); }
+  requestAnimationFrame(step);
+})();
+</script>
+</body>
+</html>

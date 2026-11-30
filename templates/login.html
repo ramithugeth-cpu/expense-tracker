@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="si">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login — Expense Tracker</title>
+<style>body{font-family:"Segoe UI",system-ui,sans-serif;background:#0f1f16;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}
+.card{background:#fff;border-radius:18px;padding:28px;width:320px}input{width:100%;padding:11px;margin:8px 0;border:1.5px solid #ddd;border-radius:10px;box-sizing:border-box}
+button{background:#0b6b3a;color:#fff;border:0;border-radius:12px;padding:11px;width:100%;font-size:15px;cursor:pointer}</style>
+</head>
+<body><div class="card">
+<h2>🔐 Expense Tracker</h2>
+{% with msgs=get_flashed_messages(with_categories=true) %}{% for c,m in msgs %}<p style="color:#8b1a1a">{{ m }}</p>{% endfor %}{% endwith %}
+<form method="post"><input type="password" name="password" placeholder="Password එක" autofocus><button type="submit">Login</button></form>
+</div></body>
+</html>
