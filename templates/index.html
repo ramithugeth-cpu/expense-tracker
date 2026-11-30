@@ -82,6 +82,8 @@ input:focus,select:focus{outline:2px solid var(--green2)}
     {% for c, m in msgs %}<div class="flash {{ c }}">{{ m }}</div>{% endfor %}
   {% endwith %}
 
+  <div class="flash" style="background:#fff3cd;color:#7a5b00">⚠️ Vercel free එකේ data permanent නැහැ — serverless නිසා data නැති වෙන්න පුළුවන්. නිතර CSV backup එක download කරගන්න, නැති වුණොත් පහළ Restore එකෙන් ආයෙත් දාන්න පුළුවන්.</div>
+
   <div class="card" id="add">
     <h2>{{ '✏️ ගෙවීම වෙනස් කරන්න' if edit_row else '➕ ගෙවීමක් දාන්න' }}</h2>
     <div class="row" style="margin-bottom:6px">
@@ -138,6 +140,7 @@ input:focus,select:focus{outline:2px solid var(--green2)}
     </div>
     {% endfor %}{% else %}<p style="color:var(--muted)">මේ මාසේ ගෙවීම් නැහැ — උඩින් එකක් දාන්න. 🙂</p>{% endif %}
     <div class="row" style="margin-top:12px"><a class="btn ghost small" href="/export.csv">⬇️ CSV විදිහට download (backup)</a></div>
+    <form method="post" action="/import.csv" enctype="multipart/form-data" class="row" style="margin-top:8px"><input type="file" name="file" accept=".csv" required style="flex:1"><button class="btn ghost small" type="submit">↩️ CSV restore කරන්න</button></form>
   </div>
 
   <div class="card" id="onepay">
@@ -167,7 +170,7 @@ input:focus,select:focus{outline:2px solid var(--green2)}
     {% endif %}
   </div>
 
-  <p style="text-align:center;color:#7fa08d;font-size:13px;margin-top:18px">💰 Expense Tracker · Render free එකේ දුවන්නේ · 15 min idle වුණොත් නිදාගන්නවා, පළවෙනි load එක ~50s යන්න පුළුවන්</p>
+  <p style="text-align:center;color:#7fa08d;font-size:13px;margin-top:18px">💰 Expense Tracker · Vercel free එකේ දුවන්නේ · Data permanent නැහැ — නිතර CSV backup ගන්න</p>
 </div>
 
 <div class="bottomnav">
