@@ -10,6 +10,7 @@ cold start / redeploy වුණාම data නැති වෙන්න පු�
 """
 import base64
 import csv
+import html
 import io
 import json
 import os
@@ -121,15 +122,19 @@ def parse_onepay_text(body):
     හරි receipt එකක් නොවේ නම් None දෙනවා."""
     if not body or "Receipt from" not in body or "Success" not in body:
         return None
-    m = re.search(r"Receipt from\s+([^\n\r]+)", body)
+    # Merchant: "Receipt from dmedu" — HTML strip කළාම newline නැතිව
+    # space විතරක් තියෙන නිසා "Success" එකට කලින් තියෙන ටික ගන්නවා.
+    m = re.search(r"Receipt from\s+(.+?)\s+Success\b", body)
+    if not m:
+        m = re.search(r"Receipt from\s+([^\n\r]+)", body)
     merchant = m.group(1).strip() if m else ""
     a = re.search(r"LKR\s*([\d,]+\.\d{2})", body)
     if not a:
         return None
     amount = float(a.group(1).replace(",", ""))
     d = re.search(r"(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2})", body)
-    txn = re.search(r"Transaction ID\s*\n\s*([A-Za-z0-9]+)", body)
-    order = re.search(r"Order ID\s*\n\s*([A-Za-z0-9\-]+)", body)
+    txn = re.search(r"Transaction ID\s+([A-Za-z0-9]+)", body)
+    order = re.search(r"Order ID\s+([A-Za-z0-9\-]+)", body)
     return {
         "payee": merchant,
         "amount": amount,
@@ -173,6 +178,8 @@ def scan_gmail():
         full = service.users().messages().get(userId="me", id=msg["id"],
                                               format="full").execute()
         body = _extract_body(full.get("payload", {}))
+        if not body.strip():
+            body = full.get("snippet", "") or ""
         parsed = parse_onepay_text(body)
         if not parsed:
             continue
@@ -194,19 +201,46 @@ def scan_gmail():
 
 
 def _extract_body(payload):
-    parts = []
-    if payload.get("mimeType") == "text/plain" and payload.get("body", {}).get("data"):
-        parts.append(payload["body"]["data"])
-    for part in payload.get("parts", []) or []:
-        if part.get("mimeType") == "text/plain" and part.get("body", {}).get("data"):
-            parts.append(part["body"]["data"])
-        parts.extend(_extract_body(part) if isinstance(part, dict) else [])
+    """Gmail payload එකෙන් readable text එක ගන්නවා.
+
+    Onepay receipts වල තියෙන්නේ text/html විතරයි — text/plain part එකක්
+    නැහැ. ඒ නිසා text/plain තිබ්බොත් ඒක ගන්නවා, නැත්නම් text/html එකේ
+    tags අයින් කරලා text එක ගන්නවා. නැත්නම් scan එක 0ක් හොයනවා.
+    """
+    plain, html_parts = [], []
+
+    def collect(part):
+        if not isinstance(part, dict):
+            return
+        mime = part.get("mimeType", "")
+        data = (part.get("body") or {}).get("data")
+        if data:
+            if mime == "text/plain":
+                plain.append(data)
+            elif mime == "text/html":
+                html_parts.append(data)
+        for sub in part.get("parts", []) or []:
+            collect(sub)
+
+    collect(payload)
     text = ""
-    for data in parts:
+    for data in plain:
         try:
             text += base64.urlsafe_b64decode(data + "==").decode("utf-8", "ignore")
         except Exception:
             pass
+    if text.strip():
+        return text
+    for data in html_parts:
+        try:
+            raw = base64.urlsafe_b64decode(data + "==").decode("utf-8", "ignore")
+        except Exception:
+            continue
+        # Tags අයින් කරලා, entities decode කරලා, whitespace එකතු කරනවා
+        raw = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", raw, flags=re.S | re.I)
+        raw = re.sub(r"<[^>]+>", " ", raw)
+        raw = html.unescape(raw)
+        text += re.sub(r"\s+", " ", raw) + "\n"
     return text
 
 
