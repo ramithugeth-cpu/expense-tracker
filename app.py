@@ -1,7 +1,12 @@
 """
-Expense Tracker — Render live version (Flask + SQLite)
+Expense Tracker — Vercel live version (Flask + SQLite, Vercel Python serverless)
 සිංහල UI. Gmail Onepay auto-detect (Gmail API OAuth2, gmail.readonly scope).
 ඇත්ත data එකක් නැහැ — හිස්ව පටන් ගන්නවා. Keys/tokens code එකේ නැහැ, env vars වලින් විතරයි.
+
+⚠️ අවංකව: Vercel serverless එකේ SQLite permanent නැහැ.
+DB එක /tmp/expense.db එකේ තියෙන්නේ — warm instance එකක් ඇතුළේ විතරයි තියෙන්නේ,
+cold start / redeploy වුණාම data නැති වෙන්න පුළුවන්. ඒ නිසා නිතර CSV backup ගන්න
+(/export.csv) — ඒක restore කරන්න /import.csv එක තියෙනවා.
 """
 import base64
 import csv
@@ -16,9 +21,15 @@ from flask import (Flask, abort, flash, g, redirect, render_template, request,
                    Response, session, url_for)
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY", "dev-only-change-me-on-render")
-DB_PATH = os.environ.get("DATABASE_PATH") or os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "expense.db")
+app.secret_key = os.environ.get("SECRET_KEY", "dev-only-change-me-on-vercel")
+# Vercel serverless: filesystem එක read-only, /tmp විතරයි ලියන්න පුළුවන්.
+if os.environ.get("DATABASE_PATH"):
+    DB_PATH = os.environ["DATABASE_PATH"]
+elif os.environ.get("VERCEL"):
+    DB_PATH = "/tmp/expense.db"
+else:
+    DB_PATH = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "expense.db")
 APP_PASSWORD = os.environ.get("APP_PASSWORD", "")
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
@@ -40,6 +51,10 @@ QUICK_PAYEES = ["dmedu", "AP.LK Website", "Echem"]
 # ---------- DB ----------
 def get_db():
     if "db" not in g:
+        # /tmp නොතිබුණොත් හදනවා (Vercel serverless එකේ /tmp තියෙනවා)
+        parent = os.path.dirname(DB_PATH)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
         g.db = sqlite3.connect(DB_PATH)
         g.db.row_factory = sqlite3.Row
     return g.db
@@ -53,6 +68,9 @@ def close_db(exc=None):
 
 
 def init_db():
+    parent = os.path.dirname(DB_PATH)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
     db = sqlite3.connect(DB_PATH)
     db.executescript("""
         CREATE TABLE IF NOT EXISTS payments (
@@ -224,7 +242,7 @@ def logout():
 @app.route("/auth/google")
 def auth_google():
     if not gmail_configured():
-        flash("GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET Render env vars වල දාලා නැහැ.",
+        flash("GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET Vercel env vars වල දාලා නැහැ.",
               "error")
         return redirect(url_for("index"))
     from google_auth_oauthlib.flow import Flow
@@ -408,6 +426,58 @@ def export_csv():
     return Response(buf.getvalue(), mimetype="text/csv",
                     headers={"Content-Disposition":
                              "attachment; filename=expense-tracker.csv"})
+
+
+@app.route("/import.csv", methods=["POST"])
+def import_csv():
+    """Export කරපු CSV එක ආයෙත් දාන්න — Vercel එකේ data නැති වුණොත් restore කරන්න.
+    txn_id තියෙනවා නම් ඒකෙන් dedupe කරනවා, නැත්නම් payee+date+amount+title එකෙන්."""
+    f = request.files.get("file")
+    if not f or not f.filename:
+        flash("CSV file එකක් select කරන්න.", "error")
+        return redirect(url_for("index"))
+    try:
+        text = f.read().decode("utf-8-sig")
+    except Exception as e:
+        flash(f"CSV එක කියවන්න බැරි වුණා: {e}", "error")
+        return redirect(url_for("index"))
+    reader = csv.DictReader(io.StringIO(text))
+    db = get_db()
+    added = skipped = 0
+    for row in reader:
+        try:
+            amt = float(row.get("amount") or 0)
+            payee = (row.get("payee") or "").strip()
+            pdate = (row.get("date") or date.today().isoformat()).strip()
+            title = (row.get("title") or "ගෙවීම").strip()
+            txn = (row.get("txn_id") or "").strip() or None
+            if not payee or amt <= 0:
+                continue
+            if txn:
+                exists = db.execute("SELECT id FROM payments WHERE txn_id=?",
+                                    (txn,)).fetchone()
+            else:
+                exists = db.execute(
+                    "SELECT id FROM payments WHERE payee=? AND date=? "
+                    "AND amount=? AND title=?",
+                    (payee, pdate, amt, title)).fetchone()
+            if exists:
+                skipped += 1
+                continue
+            db.execute(
+                "INSERT INTO payments(payee,title,amount,date,category,note,"
+                "source,txn_id,status,created_at) VALUES(?,?,?,?,?,?,?,?,'confirmed',?)",
+                (payee, title, amt, pdate,
+                 (row.get("category") or "class").strip() or "class",
+                 (row.get("note") or "").strip(),
+                 (row.get("source") or "manual").strip() or "manual",
+                 txn, datetime.now().isoformat()))
+            added += 1
+        except Exception:
+            continue
+    db.commit()
+    flash(f"CSV restore ඉවරයි — {added}ක් දැම්මා, {skipped}ක් කලින් තිබුණා.", "ok")
+    return redirect(url_for("index"))
 
 
 @app.route("/health")
